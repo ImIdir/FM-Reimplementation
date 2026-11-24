@@ -1,0 +1,45 @@
+# Local notebook
+FlowMatching_Damier.ipynb
+.ipynb_checkpoints/
+
+# Python and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+ENV/
+.virtualenv/
+virtualenv/
+.conda/
+
+# Datasets, model weights, and checkpoints
+data/
+dataset/
+datasets/
+checkpoint/
+checkpoints/
+runs/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# Local secrets and credentials
+.env
+.env.*
+.envrc
+secrets/
+secrets.*
+credentials/
+credentials.*
+*.key
+*.pem
+*.p12
+*.pfx
+.netrc
+.pypirc
+
+# Local caches and system files
+.matplotlib/
+.DS_Store
