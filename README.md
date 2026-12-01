@@ -9,8 +9,7 @@ The objective is to study, reproduce and evaluate Flow Matching for generative m
 ## Current implementation
 
 - 2D checkerboard dataset
-- Gaussian conditional probability paths
-- Optimal Transport conditional paths
+- Gaussian conditional probability paths w/ the spetial case of Optimal Transport conditional paths
 - Conditional Flow Matching objective
 - MLP with five hidden layers of 512 neurons
 - Midpoint ODE solver
