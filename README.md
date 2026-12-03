@@ -9,12 +9,22 @@ The objective is to study, reproduce and evaluate Flow Matching for generative m
 ## Current implementation
 
 - 2D checkerboard dataset
-- Gaussian conditional probability paths w/ the spetial case of Optimal Transport conditional paths
+- Gaussian conditional probability paths:
+  - Optimal Transport (OT) conditional paths (Eq. 20–23)
+  - Variance Preserving (VP) diffusion conditional paths (Eq. 18–19, β_min = 0.1, β_max = 20)
 - Conditional Flow Matching objective
 - MLP with five hidden layers of 512 neurons
 - Midpoint ODE solver
+- Saving and reloading of trained models
 - Sampling and visualization
 - Training loss visualization
+
+Code structure:
+
+- `src/common.py`: data, model, optimizer, training loop and generation shared by all experiments
+- `src/paths.py`: OT and VP probability paths (`interpolate_*` and `target_vector_*`)
+- `src/damier.py`: FM-OT on the checkerboard
+- `src/checkboard_FM_VP.py`: FM-VP on the checkerboard
 
 ## Installation
 
@@ -25,8 +35,17 @@ pip install -r requirements.txt
 ## Training and generation
 
 ```bash
-python src/damier.py
+python src/damier.py             # FM-OT
+python src/checkboard_FM_VP.py   # FM-VP
 ```
+
+The first run trains the model and saves it in `checkpoints/`. Later runs load the saved model and only generate the figures. Add `--retrain` to train again from scratch:
+
+```bash
+python src/damier.py --retrain
+```
+
+Figures are saved in `figures/` (FM-OT) and `figures_vp_damier/` (FM-VP).
 
 ## Roadmap
 
@@ -34,7 +53,7 @@ python src/damier.py
 - [ ] Evaluate generated distributions
 - [ ] Compare theoretical and learned marginal probability paths
 - [ ] Implement and compare ODE solvers
-- [ ] Implement FM-Diffusion with VP probability paths
+- [x] Implement FM-Diffusion with VP probability paths
 - [ ] Compare FM-OT and FM-Diffusion
 - [ ] Implement a U-Net architecture
 - [ ] Conduct experiments on CIFAR-10
