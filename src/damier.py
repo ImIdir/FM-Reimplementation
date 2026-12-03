@@ -37,10 +37,9 @@ prediction = model(network_input)
 error=prediction-target
 loss = error.square().sum(dim=1).mean()
 
-learning_rate = 1e-3
 optimizer = make_optimizer(model, learning_rate=1e-3, betas=(0.9, 0.999), eps=1e-8, weight_decay=0)
 
-loss_history = training_loop(model,interpolate_OT,target_vector_OT,optimizer,CHECKPOINT_PATH,RETRAIN,num_steps=20_000, batch_size=1024, device ="cpu")
+loss_history = training_loop(model,interpolate_OT,target_vector_OT,optimizer,CHECKPOINT_PATH,RETRAIN,num_steps=20_000, batch_size=1024, device =device)
 
 
 
