@@ -42,7 +42,8 @@ python src/checkboard_FM_VP.py   # FM-VP
 The first run trains the model and saves it in `checkpoints/`. Later runs load the saved model and only generate the figures. Add `--retrain` to train again from scratch:
 
 ```bash
-python src/damier.py --retrain
+python src/damier.py --retrain             # FM-OT
+python src/checkboard_FM_VP.py --retrain   # FM-VP
 ```
 
 Figures are saved in `figures/` (FM-OT) and `figures_vp_damier/` (FM-VP).
