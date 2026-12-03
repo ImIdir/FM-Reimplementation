@@ -9,6 +9,13 @@ torch.manual_seed(42)
 torch.set_num_threads(1)
 device = torch.device("cpu")
 
+# Fichiers de sauvegarde (chemins relatifs à la racine du projet)
+PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CHECKPOINT_PATH = os.path.join(PROJECT_DIR, "checkpoints", "fm_ot_damier.pt")
+FIGURES_DIR = os.path.join(PROJECT_DIR, "figures")
+os.makedirs(FIGURES_DIR, exist_ok=True)
+RETRAIN = "--retrain" in sys.argv  # python src/damier.py --retrain  → force un nouvel entraînement
+
 #Construction du damier
 cases_occupee= torch.tensor([
     [column, row]
@@ -70,31 +77,44 @@ optimizer = torch.optim.Adam(
 num_steps = 20_000
 batch_size = 1024
 loss_history = []
-model.train()
 
-for step in range(num_steps):
-    # 1. Tirer indépendamment les trois ingrédients.
-    x0 = torch.randn(batch_size, 2, device=device)
-    x1 = sample_damier(batch_size)
-    t = torch.rand(batch_size, 1, device=device)
+if os.path.exists(CHECKPOINT_PATH) and not RETRAIN:
+    # Modèle déjà entraîné : on recharge les poids et l'historique de la loss.
+    checkpoint = torch.load(CHECKPOINT_PATH, map_location=device)
+    model.load_state_dict(checkpoint["model"])
+    loss_history = checkpoint["loss_history"]
+    print(f"Modèle chargé depuis {CHECKPOINT_PATH} (pas d'entraînement)")
+else:
+    model.train()
 
-    # 2. Construire l'entrée et la cible de régression.
-    xt = interpolate(x0, x1, t)
-    target = target_vector(x0, x1)
+    for step in range(num_steps):
+        # 1. Tirer indépendamment les trois ingrédients.
+        x0 = torch.randn(batch_size, 2, device=device)
+        x1 = sample_damier(batch_size)
+        t = torch.rand(batch_size, 1, device=device)
 
-    # 3. Prédire la vitesse et calculer la loss FM.
-    prediction = model(torch.cat([t, xt], dim=1))
-    loss = (prediction - target).square().sum(dim=1).mean()
+        # 2. Construire l'entrée et la cible de régression.
+        xt = interpolate(x0, x1, t)
+        target = target_vector(x0, x1)
 
-    # 4. Calculer les gradients et modifier les paramètres.
-    optimizer.zero_grad(set_to_none=True)
-    loss.backward()
-    optimizer.step()
+        # 3. Prédire la vitesse et calculer la loss FM.
+        prediction = model(torch.cat([t, xt], dim=1))
+        loss = (prediction - target).square().sum(dim=1).mean()
 
-    loss_history.append(loss.item())
-    if (step + 1) % 2000 == 0:
-        average = sum(loss_history[-100:]) / len(loss_history[-100:])
-        print(f"Mise à jour {step + 1:5d} / {num_steps} | loss moyenne : {average:.4f}")
+        # 4. Calculer les gradients et modifier les paramètres.
+        optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        optimizer.step()
+
+        loss_history.append(loss.item())
+        if (step + 1) % 2000 == 0:
+            average = sum(loss_history[-100:]) / len(loss_history[-100:])
+            print(f"Mise à jour {step + 1:5d} / {num_steps} | loss moyenne : {average:.4f}")
+
+    # Sauvegarde des poids et de l'historique de la loss.
+    os.makedirs(os.path.dirname(CHECKPOINT_PATH), exist_ok=True)
+    torch.save({"model": model.state_dict(), "loss_history": loss_history}, CHECKPOINT_PATH)
+    print(f"Modèle sauvegardé dans {CHECKPOINT_PATH}")
 
 
 # génération aec midpoint et afficher les étapes
@@ -125,12 +145,14 @@ show_points(axes[0], initial_noise, "Bruit initial")
 show_points(axes[1], reference_data, "Damier cible")
 show_points(axes[2], generated, "Points générés avec FM-OT")
 fig.tight_layout()
+fig.savefig(os.path.join(FIGURES_DIR, "1_bruit_cible_generes.png"), dpi=150)
 plt.show()
 
 fig, axes = plt.subplots(1, 6, figsize=(16, 3))
 for ax, index in zip(axes, [0, 20, 40, 60, 80, 100]):
     show_points(ax, trajectory[index], f"t = {index / 100:.1f}")
 fig.tight_layout()
+fig.savefig(os.path.join(FIGURES_DIR, "2_trajectoire.png"), dpi=150)
 plt.show()
 
 #plot de la loss 
@@ -155,4 +177,5 @@ plt.ylabel("CFM Loss")
 plt.title("Convergence de FM-OT")
 plt.legend()
 plt.grid()
+plt.savefig(os.path.join(FIGURES_DIR, "3_loss.png"), dpi=150)
 plt.show()
