@@ -9,18 +9,33 @@ def time_embedding(t,embedding_dim):
     i=torch.arange(half, device=t.device)
     i=i.unsqueeze(0)
     frequ_i=10000**(-i/half)
-    sinus=torch.sin(1000*frequ_i*t)
-    cosinus=torch.cos(1000*frequ_i*t)
+    angle=1000*frequ_i*t
+    sinus=torch.sin(angle)
+    cosinus=torch.cos(angle)
     return torch.cat([sinus,cosinus],dim=1)
 
+class Resblock(nn.Module):
+    def __init__(self,in_channels,out_channels,time_dim,num_groups=32):
+        super().__init__()
+        self.normalization1=nn.GroupNorm(num_groups, in_channels)
+        self.activation=nn.SiLU()
+        self.convolution1=nn.Conv2d(in_channels, out_channels, kernel_size=3, stride=1, padding=1, bias=True)
+        self.linear=nn.Linear(time_dim,out_channels)
+        self.normalization2=nn.GroupNorm(num_groups, out_channels)
+        self.convolution2=nn.Conv2d(out_channels, out_channels, kernel_size=3, stride=1, padding=1, bias=True)
 
-t= torch.rand(16)  
-t=t.unsqueeze(1)        
-i=torch.arange(64)
-i=i.unsqueeze(0)
-frequ_i=10000**(-i/64)
-sinus=torch.sin(frequ_i*t)
-print(t.shape)
-print(i.shape)
-print(frequ_i.shape)
-print(sinus.shape)
+        if in_channels==out_channels:
+            self.shortcut=nn.Identity()
+        else :
+            self.shortcut=nn.Conv2d(in_channels, out_channels, kernel_size=1, stride=1, padding=0, bias=True)
+
+    def forward(self,x,time_vector):
+        y=self.convolution1(self.activation(self.normalization1(x)))
+        T=self.linear(self.activation(time_vector))
+        T=T.unsqueeze(-1).unsqueeze(-1)
+        y=y+T 
+        y=self.convolution2(self.activation(self.normalization2(y))) 
+        return y+self.shortcut(x)     
+
+
+
