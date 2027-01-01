@@ -29,9 +29,13 @@ class Resblock(nn.Module):
         self.normalization1=nn.GroupNorm(num_groups, in_channels)
         self.activation=nn.SiLU()
         self.convolution1=nn.Conv2d(in_channels, out_channels, kernel_size=3, stride=1, padding=1, bias=True)
-        self.linear=nn.Linear(time_dim,out_channels)
+        # AdaGN (ADM, section 3.1) : la Linear donne scale et shift, donc 2*out_channels
+        self.linear=nn.Linear(time_dim,2*out_channels)
         self.normalization2=nn.GroupNorm(num_groups, out_channels)
         self.convolution2=nn.Conv2d(out_channels, out_channels, kernel_size=3, stride=1, padding=1, bias=True)
+        # Init a zero (code ADM, zero_module) : au depart le bloc = shortcut(x)
+        nn.init.zeros_(self.convolution2.weight)
+        nn.init.zeros_(self.convolution2.bias)
 
         if in_channels==out_channels:
             self.shortcut=nn.Identity()
@@ -42,8 +46,9 @@ class Resblock(nn.Module):
         y=self.convolution1(self.activation(self.normalization1(x)))
         T=self.linear(self.activation(time_vector))
         T=T.unsqueeze(-1).unsqueeze(-1)
-        y=y+T 
-        y=self.convolution2(self.activation(self.normalization2(y))) 
+        scale,shift=T.chunk(2,dim=1)
+        y=self.normalization2(y)*(1+scale)+shift
+        y=self.convolution2(self.activation(y))
         return y+self.shortcut(x)     
 
 
@@ -144,9 +149,9 @@ class UNet(nn.Module):
                     ch=out
                     self.skip_channels_count.append(ch)
 
-        self.mid1 = Resblock(ch, ch, 4*base_channels)
+        self.mid1 = Resblock(ch, ch, 4*base_channels, num_groups)
         self.mid_attention=AttentionBlock(ch,num_heads,num_head_channels,num_groups)
-        self.mid2 = Resblock(ch, ch, 4*base_channels)
+        self.mid2 = Resblock(ch, ch, 4*base_channels, num_groups)
 
 
         for level,mult in reversed(list(enumerate(multipliers))):
@@ -158,6 +163,9 @@ class UNet(nn.Module):
             if level!=0:
                 self.up.append(nn.Sequential(nn.Upsample(scale_factor=2, mode="nearest"), nn.Conv2d(ch, ch, kernel_size=3, padding=1)))
         self.conv_out=nn.Sequential(nn.GroupNorm(num_groups, ch),nn.SiLU(),nn.Conv2d(ch, in_channel, kernel_size=3, stride=1, padding=1, bias=True))
+        # Init a zero de la derniere conv (code ADM, zero_module)
+        nn.init.zeros_(self.conv_out[-1].weight)
+        nn.init.zeros_(self.conv_out[-1].bias)
 
     def forward(self,x,t):
         if x.shape[-2:] != (self.image_size, self.image_size):
